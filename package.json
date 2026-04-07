@@ -7,6 +7,17 @@
     "pm-tracker": "./bin/pm-tracker.js"
   },
   "main": "./dist/index.js",
+  "files": [
+    "dist/",
+    "bin/",
+    "src/dashboard/static/",
+    "src/db/schema.sql",
+    "templates/",
+    "skill/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",

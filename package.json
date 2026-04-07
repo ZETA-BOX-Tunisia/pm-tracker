@@ -1,0 +1,28 @@
+{
+  "name": "@zetabox/pm-tracker",
+  "version": "1.0.0",
+  "description": "AI coding journal — track what happened, what it cost, what works",
+  "type": "module",
+  "bin": {
+    "pm-tracker": "./bin/pm-tracker.js"
+  },
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "serve": "node ./dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "better-sqlite3": "^11.0.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}

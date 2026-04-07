@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.pm-tracker/
+*.db
+*.db-shm
+*.db-wal
+.claude/settings.local.json

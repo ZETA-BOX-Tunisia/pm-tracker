@@ -1,0 +1,13 @@
+{
+  "project": "auto-detected",
+  "dashboard_port": 5577,
+  "db_path": ".pm-tracker/tracker.db",
+  "default_model": "claude-sonnet-4",
+  "model_pricing": {
+    "claude-sonnet-4": { "input_per_1k": 0.003, "output_per_1k": 0.015 },
+    "claude-opus-4": { "input_per_1k": 0.015, "output_per_1k": 0.075 }
+  },
+  "context_mode": "light",
+  "tags_preset": ["backend", "frontend", "database", "auth", "testing", "devops"],
+  "estimation_buffer": 1.0
+}

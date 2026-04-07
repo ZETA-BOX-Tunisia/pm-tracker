@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pm-tracker</title>
+  <script src="/chart.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff; --bg-card: #f8f9fa; --fg: #1a1a2e;
+      --fg-muted: #6c757d; --accent: #4361ee; --accent-hover: #3a56d4;
+      --border: #dee2e6; --success: #2dc653; --warning: #ffc107;
+      --danger: #e63946; --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117; --bg-card: #161b22; --fg: #e6edf3;
+        --fg-muted: #8b949e; --accent: #58a6ff; --accent-hover: #79b8ff;
+        --border: #30363d; --success: #3fb950; --warning: #d29922;
+        --danger: #f85149;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.5; }
+    a { color: var(--accent); text-decoration: none; }
+
+    /* Layout */
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    header { background: var(--bg-card); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+    header h1 { font-size: 16px; font-weight: 600; }
+    nav { display: flex; gap: 4px; }
+    nav button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px 12px; cursor: pointer; color: var(--fg-muted); font-size: 13px; }
+    nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    nav button:hover:not(.active) { border-color: var(--border); color: var(--fg); }
+    .content { flex: 1; padding: 20px; max-width: 1200px; margin: 0 auto; width: 100%; }
+    footer { background: var(--bg-card); border-top: 1px solid var(--border); padding: 8px 20px; font-size: 12px; color: var(--fg-muted); display: flex; gap: 16px; }
+
+    /* Cards */
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .cards-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card-stat { text-align: center; }
+    .card-stat .value { font-size: 28px; font-weight: 700; color: var(--accent); }
+    .card-stat .label { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
+
+    /* Filters */
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filters input, .filters select { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; color: var(--fg); font-size: 13px; }
+    .filters input:focus, .filters select:focus { outline: none; border-color: var(--accent); }
+    .status-toggle { display: flex; gap: 4px; }
+    .status-toggle button { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; color: var(--fg-muted); }
+    .status-toggle button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Task list */
+    .date-group { margin-bottom: 24px; }
+    .date-group h3 { font-size: 12px; font-weight: 600; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .task-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+    .task-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; }
+    .task-header:hover { background: rgba(0,0,0,0.03); }
+    .task-name { font-weight: 500; flex: 1; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 500; white-space: nowrap; }
+    .badge-done { background: rgba(45,198,83,0.15); color: var(--success); }
+    .badge-active { background: rgba(67,97,238,0.15); color: var(--accent); }
+    .badge-estimated { background: rgba(108,117,125,0.15); color: var(--fg-muted); }
+    .badge-abandoned { background: rgba(230,57,70,0.15); color: var(--danger); }
+    .badge-cat { background: rgba(0,0,0,0.06); color: var(--fg-muted); }
+    .badge-tag { background: rgba(67,97,238,0.1); color: var(--accent); }
+    .delta-pos { color: var(--danger); font-size: 12px; }
+    .delta-neg { color: var(--success); font-size: 12px; }
+    .delta-ok { color: var(--fg-muted); font-size: 12px; }
+    .cost { font-size: 12px; color: var(--fg-muted); }
+    .task-body { padding: 0 16px 12px; border-top: 1px solid var(--border); }
+    .reflection { margin-top: 10px; font-size: 13px; color: var(--fg); padding: 8px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+    .entries { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .entry { font-size: 12px; padding: 6px 10px; background: var(--bg); border-radius: 4px; border: 1px solid var(--border); }
+    .entry-type { font-weight: 600; text-transform: uppercase; font-size: 10px; color: var(--fg-muted); margin-right: 6px; }
+    .entry-type.checkpoint { color: var(--accent); }
+    .entry-type.decision { color: var(--success); }
+    .entry-type.stuck { color: var(--danger); }
+    .warnings-list { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .warning-item { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 6px 10px; border-radius: 4px; }
+    .warning-item.danger { background: rgba(230,57,70,0.1); border: 1px solid rgba(230,57,70,0.3); }
+    .warning-item.caution { background: rgba(255,193,7,0.1); border: 1px solid rgba(255,193,7,0.3); }
+    .warning-item.info { background: rgba(67,97,238,0.1); border: 1px solid rgba(67,97,238,0.2); }
+    .dismiss-btn { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 14px; color: var(--fg-muted); padding: 0 4px; }
+    .dismiss-btn:hover { color: var(--fg); }
+
+    /* Costs view */
+    .period-tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+    .period-tabs button { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 6px 16px; cursor: pointer; color: var(--fg-muted); font-size: 13px; }
+    .period-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+    .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+    .chart-card h4 { font-size: 13px; color: var(--fg-muted); margin-bottom: 12px; }
+    canvas { max-height: 260px; }
+    .callouts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .callout { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .callout h5 { font-size: 11px; text-transform: uppercase; color: var(--fg-muted); margin-bottom: 6px; }
+    .callout p { font-size: 13px; }
+
+    .empty { color: var(--fg-muted); text-align: center; padding: 48px 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>pm-tracker</h1>
+    <nav>
+      <button class="active" onclick="showView('journal')">Journal</button>
+      <button onclick="showView('costs')">Costs</button>
+    </nav>
+  </header>
+
+  <div class="content">
+    <!-- Journal view -->
+    <div id="view-journal">
+      <div class="filters">
+        <input type="text" id="filter-search" placeholder="Search…" oninput="applyFilters()">
+        <select id="filter-category" onchange="applyFilters()">
+          <option value="">All categories</option>
+          <option value="feature">feature</option>
+          <option value="fix">fix</option>
+          <option value="refactor">refactor</option>
+          <option value="test">test</option>
+          <option value="docs">docs</option>
+          <option value="debug">debug</option>
+          <option value="explore">explore</option>
+        </select>
+        <input type="date" id="filter-from" onchange="applyFilters()" title="From date">
+        <input type="date" id="filter-to" onchange="applyFilters()" title="To date">
+        <div class="status-toggle">
+          <button class="on" data-status="done" onclick="toggleStatus(this)">Done</button>
+          <button class="on" data-status="active" onclick="toggleStatus(this)">Active</button>
+          <button class="on" data-status="estimated" onclick="toggleStatus(this)">Estimated</button>
+          <button class="on" data-status="abandoned" onclick="toggleStatus(this)">Abandoned</button>
+        </div>
+      </div>
+      <div id="task-list"></div>
+    </div>
+
+    <!-- Costs view -->
+    <div id="view-costs" class="hidden">
+      <div class="period-tabs">
+        <button class="active" onclick="selectPeriod('today', this)">Today</button>
+        <button onclick="selectPeriod('week', this)">Week</button>
+        <button onclick="selectPeriod('month', this)">Month</button>
+        <button onclick="selectPeriod('all', this)">All time</button>
+      </div>
+      <div class="cards-row" id="cost-stats"></div>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h4>Estimated vs Actual tokens (by task)</h4>
+          <canvas id="chart-tokens"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Cost by category</h4>
+          <canvas id="chart-categories"></canvas>
+        </div>
+        <div class="chart-card" style="grid-column: 1 / -1;">
+          <h4>Estimation accuracy trend (by completed task)</h4>
+          <canvas id="chart-accuracy"></canvas>
+        </div>
+      </div>
+      <div class="callouts" id="cost-callouts"></div>
+    </div>
+  </div>
+
+  <footer id="footer">
+    <span>pm-tracker v1.0.0</span>
+    <span>Token counts are AI-estimated</span>
+    <span id="footer-project"></span>
+    <span id="footer-dbsize"></span>
+  </footer>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let allTasks = [];
+let allEntries = {};
+let expandedTasks = new Set();
+let currentScrollY = 0;
+let activeStatuses = new Set(['done', 'active', 'estimated', 'abandoned']);
+let currentView = 'journal';
+let currentPeriod = 'today';
+let tokenChart = null, categoryChart = null, accuracyChart = null;
+
+// ── View switching ─────────────────────────────────────────────────────────
+function showView(name) {
+  currentView = name;
+  document.getElementById('view-journal').classList.toggle('hidden', name !== 'journal');
+  document.getElementById('view-costs').classList.toggle('hidden', name !== 'costs');
+  document.querySelectorAll('nav button').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && name === 'journal') || (i === 1 && name === 'costs'));
+  });
+  if (name === 'costs') loadCosts();
+}
+
+// ── Journal ────────────────────────────────────────────────────────────────
+function toggleStatus(btn) {
+  const s = btn.dataset.status;
+  if (activeStatuses.has(s)) activeStatuses.delete(s);
+  else activeStatuses.add(s);
+  btn.classList.toggle('on', activeStatuses.has(s));
+  renderTasks();
+}
+
+function applyFilters() { renderTasks(); }
+
+function renderTasks() {
+  const search = document.getElementById('filter-search').value.toLowerCase();
+  const cat = document.getElementById('filter-category').value;
+  const from = document.getElementById('filter-from').value; // YYYY-MM-DD or ''
+  const to = document.getElementById('filter-to').value;
+
+  const filtered = allTasks.filter(t => {
+    if (!activeStatuses.has(t.status)) return false;
+    if (cat && t.category !== cat) return false;
+    if (search && !(
+      t.name.toLowerCase().includes(search) ||
+      (t.reflection || '').toLowerCase().includes(search) ||
+      (t.tags || '').toLowerCase().includes(search)
+    )) return false;
+    const date = (t.completed_at || t.started_at || t.estimated_at || '').slice(0, 10);
+    if (from && date && date < from) return false;
+    if (to && date && date > to) return false;
+    return true;
+  });
+
+  // Group by date
+  const groups = {};
+  for (const t of filtered) {
+    const date = (t.completed_at || t.started_at || t.estimated_at || '').slice(0, 10);
+    const key = date || 'No date';
+    (groups[key] ??= []).push(t);
+  }
+
+  const keys = Object.keys(groups).sort().reverse();
+  const container = document.getElementById('task-list');
+
+  if (keys.length === 0) {
+    container.innerHTML = '<div class="empty">No tasks match the current filters.</div>';
+    return;
+  }
+
+  container.innerHTML = keys.map(date => `
+    <div class="date-group">
+      <h3>${date}</h3>
+      ${groups[date].map(t => renderTask(t)).join('')}
+    </div>
+  `).join('');
+}
+
+function renderTask(t) {
+  const expanded = expandedTasks.has(t.id);
+  const tags = t.tags ? JSON.parse(t.tags) : [];
+  const deltaClass = t.delta_percent == null ? '' :
+    t.delta_percent > 20 ? 'delta-pos' :
+    t.delta_percent < -20 ? 'delta-neg' : 'delta-ok';
+  const deltaStr = t.delta_percent != null ? `${t.delta_percent > 0 ? '+' : ''}${Math.round(t.delta_percent)}%` : '';
+  const cost = t.actual_cost_usd != null ? `$${t.actual_cost_usd.toFixed(4)}` :
+    t.estimated_cost_usd != null ? `~$${t.estimated_cost_usd.toFixed(4)}` : '';
+
+  const entries = allEntries[t.id] || [];
+  const warnings = entries.filter(e => e._isWarning);
+
+  const alwaysBody = (t.reflection || t.abort_reason)
+    ? `<div class="task-body" style="border-top:none; padding-top:0">
+        ${t.reflection ? `<div class="reflection">${esc(t.reflection)}</div>` : ''}
+        ${t.abort_reason ? `<div class="reflection" style="border-color:var(--danger)">Aborted: ${esc(t.abort_reason)}</div>` : ''}
+      </div>`
+    : '';
+
+  return `<div class="task-card" id="task-${t.id}">
+    <div class="task-header" onclick="toggleTask('${t.id}')">
+      <span class="badge badge-${t.status}">${t.status}</span>
+      <span class="task-name">${esc(t.name)}</span>
+      <span class="badge badge-cat">${t.category}</span>
+      ${tags.map(g => `<span class="badge badge-tag">${esc(g)}</span>`).join('')}
+      ${t.actual_tokens != null ? `<span class="${deltaClass}">${t.actual_tokens.toLocaleString()} tok ${deltaStr}</span>` : ''}
+      <span class="cost">${cost}</span>
+    </div>
+    ${alwaysBody}
+    ${expanded ? `<div class="task-body">
+      ${entries.length > 0 ? `<div class="entries">${entries.map(renderEntry).join('')}</div>` : ''}
+    </div>` : ''}
+  </div>`;
+}
+
+function renderEntry(e) {
+  if (e._isWarning) {
+    return `<div class="warning-item ${e.severity}">
+      ${e.severity === 'danger' ? '🚨' : e.severity === 'caution' ? '⚠️' : 'ℹ️'}
+      <span>${esc(e.warning)}</span>
+      <button class="dismiss-btn" onclick="dismissWarning('${e.id}', this)" title="Dismiss">✕</button>
+    </div>`;
+  }
+  return `<div class="entry">
+    <span class="entry-type ${e.type}">${e.type}</span>
+    ${esc(e.content)}
+  </div>`;
+}
+
+async function toggleTask(id) {
+  if (expandedTasks.has(id)) {
+    expandedTasks.delete(id);
+  } else {
+    expandedTasks.add(id);
+    if (!allEntries[id]) await loadTaskDetail(id);
+  }
+  renderTasks();
+}
+
+async function loadTaskDetail(id) {
+  const data = await fetch(`/api/tasks/${id}`).then(r => r.json());
+  const items = [...(data.entries || []), ...(data.warnings || []).map(w => ({ ...w, _isWarning: true }))];
+  allEntries[id] = items;
+}
+
+async function dismissWarning(id, btn) {
+  await fetch(`/api/warnings/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: false })
+  });
+  btn.closest('.warning-item').remove();
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Costs ──────────────────────────────────────────────────────────────────
+function selectPeriod(period, btn) {
+  currentPeriod = period;
+  document.querySelectorAll('.period-tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadCosts();
+}
+
+async function loadCosts() {
+  const [costs, tasks] = await Promise.all([
+    fetch(`/api/costs/${currentPeriod}`).then(r => r.json()),
+    fetch('/api/tasks?status=done').then(r => r.json())
+  ]);
+
+  const statsEl = document.getElementById('cost-stats');
+  statsEl.innerHTML = `
+    <div class="card card-stat"><div class="value">${costs.total_tokens.toLocaleString()}</div><div class="label">Total tokens</div></div>
+    <div class="card card-stat"><div class="value">$${(costs.total_cost_usd || 0).toFixed(4)}</div><div class="label">Total cost</div></div>
+    <div class="card card-stat"><div class="value">${costs.tasks_completed}</div><div class="label">Tasks completed</div></div>
+    <div class="card card-stat"><div class="value">${costs.estimation_accuracy_percent}%</div><div class="label">Accuracy</div></div>
+    ${costs.comparison_to_previous_period ? `<div class="card card-stat"><div class="value">${costs.comparison_to_previous_period}</div><div class="label">vs previous period</div></div>` : ''}
+  `;
+
+  // Tokens bar chart (estimated vs actual, last 10 done tasks)
+  const doneTasks = tasks.filter(t => t.actual_tokens != null).slice(-10);
+  renderTokenChart(doneTasks);
+
+  // Category donut
+  const catData = {};
+  for (const t of tasks) {
+    if (t.actual_tokens) catData[t.category] = (catData[t.category] || 0) + t.actual_tokens;
+  }
+  renderCategoryChart(catData);
+
+  // Accuracy trend line chart (per completed task, chronological)
+  const accuracyTasks = tasks
+    .filter(t => t.actual_tokens != null && t.delta_percent != null)
+    .sort((a, b) => new Date(a.completed_at).getTime() - new Date(b.completed_at).getTime())
+    .slice(-20);
+  renderAccuracyChart(accuracyTasks);
+
+  // Callouts
+  const best = doneTasks.reduce((b, t) => !b || Math.abs(t.delta_percent||0) < Math.abs(b.delta_percent||0) ? t : b, null);
+  const worst = doneTasks.reduce((w, t) => !w || Math.abs(t.delta_percent||0) > Math.abs(w.delta_percent||0) ? t : w, null);
+  const calloutsEl = document.getElementById('cost-callouts');
+  calloutsEl.innerHTML = [
+    best ? `<div class="callout"><h5>Best estimate</h5><p>${esc(best.name)} — ${Math.round(best.delta_percent||0)}% off</p></div>` : '',
+    worst ? `<div class="callout"><h5>Worst estimate</h5><p>${esc(worst.name)} — ${Math.round(worst.delta_percent||0)}% off</p></div>` : ''
+  ].join('');
+
+  // Update footer with project and db_size
+  const stats = await fetch('/api/stats').then(r => r.json());
+  document.getElementById('footer-project').textContent = stats.project || '';
+  document.getElementById('footer-dbsize').textContent = stats.db_size ? `${stats.db_size}` : '';
+}
+
+function renderTokenChart(tasks) {
+  const ctx = document.getElementById('chart-tokens').getContext('2d');
+  if (tokenChart) tokenChart.destroy();
+  tokenChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: tasks.map(t => t.name.slice(0, 20)),
+      datasets: [
+        { label: 'Estimated', data: tasks.map(t => t.estimated_tokens || 0), backgroundColor: 'rgba(67,97,238,0.4)' },
+        { label: 'Actual', data: tasks.map(t => t.actual_tokens || 0), backgroundColor: 'rgba(67,97,238,0.8)' }
+      ]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } }, plugins: { legend: { position: 'top' } } }
+  });
+}
+
+function renderCategoryChart(catData) {
+  const ctx = document.getElementById('chart-categories').getContext('2d');
+  if (categoryChart) categoryChart.destroy();
+  const labels = Object.keys(catData);
+  const colors = ['#4361ee','#2dc653','#ffc107','#e63946','#8338ec','#06d6a0','#fb5607'];
+  categoryChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: labels.map(l => catData[l]), backgroundColor: colors }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'right' } } }
+  });
+}
+
+function renderAccuracyChart(tasks) {
+  const ctx = document.getElementById('chart-accuracy').getContext('2d');
+  if (accuracyChart) accuracyChart.destroy();
+  // accuracy per task: 100 * (1 / (1 + |delta_percent| / 100))
+  const accuracies = tasks.map(t => Math.round(100 * (1 / (1 + Math.abs(t.delta_percent || 0) / 100)) * 10) / 10);
+  accuracyChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: tasks.map(t => t.name.slice(0, 18)),
+      datasets: [{
+        label: 'Accuracy %',
+        data: accuracies,
+        borderColor: '#4361ee',
+        backgroundColor: 'rgba(67,97,238,0.1)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { min: 0, max: 100, beginAtZero: true } },
+      plugins: { legend: { position: 'top' } }
+    }
+  });
+}
+
+// ── Polling ────────────────────────────────────────────────────────────────
+async function refresh() {
+  currentScrollY = window.scrollY;
+  const tasks = await fetch('/api/tasks').then(r => r.json());
+  allTasks = tasks;
+  // Clear cached details for tasks that might have changed
+  if (currentView === 'journal') renderTasks();
+  window.scrollTo(0, currentScrollY);
+}
+
+// Initial load then poll every 3s
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
